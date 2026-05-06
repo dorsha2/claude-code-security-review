@@ -323,7 +323,15 @@ class SimpleClaudeRunner:
             )
             
             if result.returncode == 0:
-                # Also check if API key is configured
+                use_bedrock = os.environ.get('CLAUDE_CODE_USE_BEDROCK', '').strip().lower() in {'1', 'true', 'yes'}
+
+                if use_bedrock:
+                    aws_region = os.environ.get('AWS_REGION', '').strip()
+                    if not aws_region:
+                        return False, "AWS_REGION environment variable is not set for Bedrock mode"
+                    return True, ""
+
+                # Anthropic API mode requires API key
                 api_key = os.environ.get('ANTHROPIC_API_KEY', '')
                 if not api_key:
                     return False, "ANTHROPIC_API_KEY environment variable is not set"

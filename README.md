@@ -40,6 +40,42 @@ jobs:
           claude-api-key: ${{ secrets.CLAUDE_API_KEY }}
 ```
 
+### Amazon Bedrock Quick Start
+
+To route Claude Code scanning through Bedrock instead of Anthropic's endpoint, configure AWS credentials in the workflow environment and set `use-bedrock: true`.
+
+```yaml
+name: Security Review (Bedrock)
+
+permissions:
+  pull-requests: write
+  contents: read
+  id-token: write
+
+on:
+  pull_request:
+
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 2
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_TO_ASSUME }}
+          aws-region: us-east-1
+
+      - uses: dorsha2/claude-code-security-review@feature/bedrock-endpoint-support
+        with:
+          use-bedrock: true
+          aws-region: us-east-1
+          claude-model: us.anthropic.claude-opus-4-1-20250805-v1:0
+```
+
 ## Security Considerations
 
 This action is not hardened against prompt injection attacks and should only be used to review trusted PRs. We recommend [configuring your repository](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository#controlling-changes-from-forks-to-workflows-in-public-repositories) to use the "Require approval for all external contributors" option to ensure workflows only run after a maintainer has reviewed the PR.
@@ -50,11 +86,15 @@ This action is not hardened against prompt injection attacks and should only be 
 
 | Input | Description | Default | Required |
 |-------|-------------|---------|----------|
-| `claude-api-key` | Anthropic Claude API key for security analysis. <br>*Note*: This API key needs to be enabled for both the Claude API and Claude Code usage. | None | Yes |
+| `claude-api-key` | Anthropic Claude API key for security analysis. Required when `use-bedrock` is `false`. | None | Conditionally |
 | `comment-pr` | Whether to comment on PRs with findings | `true` | No |
 | `upload-results` | Whether to upload results as artifacts | `true` | No |
 | `exclude-directories` | Comma-separated list of directories to exclude from scanning | None | No |
 | `claude-model` | Claude [model name](https://docs.anthropic.com/en/docs/about-claude/models/overview#model-names) to use. Defaults to Opus 4.1. | `claude-opus-4-1-20250805` | No |
+| `use-bedrock` | Use Amazon Bedrock endpoint instead of Anthropic API endpoint. | `false` | No |
+| `aws-region` | AWS region for Bedrock mode. Required when `use-bedrock` is `true`. | None | Conditionally |
+| `bedrock-base-url` | Optional Bedrock proxy URL (maps to `ANTHROPIC_BEDROCK_BASE_URL`). | None | No |
+| `skip-bedrock-auth` | Skip local AWS auth checks in Bedrock proxy mode (`CLAUDE_CODE_SKIP_BEDROCK_AUTH=1`). | `false` | No |
 | `claudecode-timeout` | Timeout for ClaudeCode analysis in minutes | `20` | No |
 | `run-every-commit` | Run ClaudeCode on every commit (skips cache check). Warning: May increase false positives on PRs with many commits. | `false` | No |
 | `false-positive-filtering-instructions` | Path to custom false positive filtering instructions text file | None | No |
